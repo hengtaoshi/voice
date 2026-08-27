@@ -1,0 +1,28 @@
+# ===== 声纹提纯工作站仓库 =====
+# 运行时数据与隐私（上传音频/数据库不入库）
+声纹工作站/app/data/
+*.db
+*.db-journal
+*.db.legacy
+__pycache__/
+*.pyc
+.mimosa/
+
+# 其他项目与个人文档（本仓库只放声纹工作站）
+AI学伴平台/
+prototype/
+测试/
+
+# 测试数据与产物（真实采集数据不上传仓库）
+*.csv
+*.wav
+*.png
+datasets-*.txt
+engine_report.json
+engine_report *.json
+pure_report.json
+分析结果.txt
+seed_data_analyzer_v1.py
+AI部署实施入行计划-校准版v3.md
+*.log
+.DS_Store

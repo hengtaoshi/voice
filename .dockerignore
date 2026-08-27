@@ -1,0 +1,14 @@
+# 构建上下文是 AI部署 根（compose: context ..），只放行工作台需要的文件。
+# 注意：`*` 排除目录后，子目录内文件要放行必须逐级先放行父目录。
+*
+!seed_engine.py
+!seed_export.py
+!声纹工作站/
+!声纹工作站/Dockerfile
+!声纹工作站/docker-compose.yml
+!声纹工作站/requirements.txt
+!声纹工作站/app/
+!声纹工作站/app/main.py
+!声纹工作站/app/store.py
+!网页demo/
+!网页demo/index.html

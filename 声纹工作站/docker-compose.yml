@@ -1,0 +1,13 @@
+name: workstation
+
+services:
+  workstation:
+    build:
+      context: ..
+      dockerfile: 声纹工作站/Dockerfile
+    container_name: workstation
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8011:8000"   # 只绑本机，走雷池 WAF 对外
+    volumes:
+      - ./app/data:/srv/workstation/app/data

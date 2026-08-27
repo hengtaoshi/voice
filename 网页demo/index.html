@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>声纹提纯工作站 · 种子数据质检</title>
+<style>
+  :root {
+    --paper: #f7f6f2;
+    --card: #fffdf9;
+    --ink: #1d1f22;
+    --muted: #6d7278;
+    --line: #ddd9cf;
+    --line-strong: #b9b4a6;
+    --accent: #c2410c;
+    --red: #c92a2a;
+    --amber: #e67700;
+    --green: #2f9e44;
+    --red-bg: #fdf0ef;
+    --amber-bg: #fdf6ec;
+    --green-bg: #f0f8f1;
+    --mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    --serif: "Songti SC", "Noto Serif CJK SC", "SimSun", serif;
+    --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 32px 64px; }
+
+  /* ===== 页头：图纸网格带 ===== */
+  header {
+    border-bottom: 2px solid var(--ink);
+    background:
+      repeating-linear-gradient(0deg, transparent, transparent 23px, rgba(29,31,34,.045) 23px, rgba(29,31,34,.045) 24px),
+      repeating-linear-gradient(90deg, transparent, transparent 23px, rgba(29,31,34,.045) 23px, rgba(29,31,34,.045) 24px),
+      var(--card);
+  }
+  .head-inner {
+    max-width: 1120px; margin: 0 auto; padding: 28px 32px 22px;
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
+  }
+  .brand .kicker {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .22em;
+    color: var(--accent); text-transform: uppercase;
+  }
+  .brand h1 {
+    font-family: var(--serif); font-size: 30px; font-weight: 700;
+    letter-spacing: .06em; margin-top: 4px;
+  }
+  .brand .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .head-meta { text-align: right; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .head-meta b { color: var(--ink); font-weight: 600; }
+
+  /* ===== 步骤条 ===== */
+  .stepper {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    border: 1px solid var(--line); border-top: none;
+    background: var(--card);
+  }
+  .step {
+    padding: 14px 18px; display: flex; align-items: center; gap: 10px;
+    border-right: 1px solid var(--line); position: relative;
+  }
+  .step:last-child { border-right: none; }
+  .step .no {
+    width: 24px; height: 24px; border: 1.5px solid var(--line-strong); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 12px; color: var(--muted); flex: none;
+    transition: all .3s;
+  }
+  .step .name { font-size: 13px; color: var(--muted); }
+  .step.current .no { border-color: var(--accent); color: #fff; background: var(--accent); }
+  .step.current .name { color: var(--ink); font-weight: 600; }
+  .step.done .no { border-color: var(--green); color: var(--green); }
+  .step.done .name { color: var(--ink); }
+  .step.done::after {
+    content: "✓"; position: absolute; right: 14px; color: var(--green);
+    font-size: 12px; font-family: var(--mono);
+  }
+
+  /* ===== 通用区块 ===== */
+  section { margin-top: 28px; opacity: 1; transition: opacity .5s; }
+  section.hidden { display: none; }
+  .sec-head {
+    display: flex; align-items: baseline; gap: 12px;
+    border-bottom: 1px solid var(--ink); padding-bottom: 8px; margin-bottom: 16px;
+  }
+  .sec-head .idx { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+  .sec-head h2 { font-family: var(--serif); font-size: 18px; letter-spacing: .08em; }
+  .sec-head .hint { margin-left: auto; font-size: 12px; color: var(--muted); }
+  .card {
+    border: 1px solid var(--line); background: var(--card); padding: 22px 24px;
+  }
+
+  /* ===== 01 上传区 ===== */
+  .upload-grid { display: grid; grid-template-columns: 300px 1fr; gap: 20px; }
+  .profile-box label, .upload-box label {
+    display: block; font-family: var(--mono); font-size: 11px;
+    letter-spacing: .18em; color: var(--muted); margin-bottom: 8px;
+  }
+  select {
+    width: 100%; padding: 10px 12px; font-family: var(--sans); font-size: 14px;
+    border: 1px solid var(--line-strong); background: #fff; color: var(--ink);
+    appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+    background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+  }
+  .profile-note { margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .profile-note b { color: var(--ink); font-family: var(--mono); font-weight: 600; }
+  .dropzone {
+    border: 1.5px dashed var(--line-strong); padding: 26px; text-align: center;
+    color: var(--muted); cursor: pointer; transition: border-color .2s, background .2s;
+  }
+  .dropzone:hover, .dropzone.over { border-color: var(--accent); background: #fdf8f4; color: var(--ink); }
+  .dropzone .big { font-size: 15px; color: var(--ink); margin-bottom: 4px; }
+  .dropzone .fmt { font-family: var(--mono); font-size: 11px; letter-spacing: .1em; }
+  .filelist {
+    margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px;
+  }
+  .chip {
+    font-family: var(--mono); font-size: 12px; padding: 3px 10px;
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+  }
+  .chip.more { color: var(--muted); border-style: dashed; }
+  .actions { margin-top: 18px; display: flex; align-items: center; gap: 16px; }
+  button.primary {
+    font-family: var(--sans); font-size: 15px; font-weight: 600; letter-spacing: .12em;
+    padding: 12px 40px; border: 1px solid var(--ink);
+    background: var(--ink); color: var(--card); cursor: pointer;
+    transition: background .2s;
+  }
+  button.primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); }
+  button.primary:disabled { opacity: .45; cursor: not-allowed; }
+  .progress-wrap { flex: 1; display: none; }
+  .progress-wrap.on { display: block; }
+  .progress-bar { height: 6px; background: #eceade; border: 1px solid var(--line); }
+  .progress-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .18s; }
+  .progress-log { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 6px; min-height: 16px; }
+
+  /* ===== 02 结果总览 ===== */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .stat {
+    border: 1px solid var(--line); border-top: 3px solid var(--line-strong);
+    background: var(--card); padding: 18px 22px;
+  }
+  .stat.red { border-top-color: var(--red); background: var(--red-bg); }
+  .stat.amber { border-top-color: var(--amber); background: var(--amber-bg); }
+  .stat.green { border-top-color: var(--green); background: var(--green-bg); }
+  .stat.gray { border-top-color: var(--muted); background: #f2f1ec; }
+  .stat .label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; }
+  .stat .label i { font-style: normal; font-family: var(--mono); font-size: 11px; }
+  .stat .num { font-family: var(--mono); font-size: 40px; font-weight: 700; line-height: 1.2; }
+  .stat.red .num { color: var(--red); } .stat.amber .num { color: var(--amber); } .stat.green .num { color: var(--green); }
+  .stat .chips { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .stat .chips .chip { font-size: 11px; }
+
+  /* ===== 03 明细表 ===== */
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); }
+  th {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .14em; font-weight: 600;
+    color: var(--muted); text-align: left; padding: 10px 14px;
+    border-bottom: 1.5px solid var(--ink); background: #faf9f4;
+  }
+  td { padding: 11px 14px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+  tr.filerow { cursor: pointer; transition: background .15s; }
+  tr.filerow:hover { background: #faf6ef; }
+  tr.filerow.expanded { background: #fdf8f2; }
+  td.mono, .mono { font-family: var(--mono); font-size: 12.5px; }
+  .badge {
+    display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .1em;
+    padding: 2px 12px; border: 1px solid;
+  }
+  .badge.red { color: var(--red); border-color: var(--red); background: var(--red-bg); }
+  .badge.amber { color: var(--amber); border-color: var(--amber); background: var(--amber-bg); }
+  .badge.green { color: var(--green); border-color: var(--green); background: var(--green-bg); }
+  .badge.gray { color: var(--muted); border-color: var(--line-strong); background: #f4f3ee; }
+  .xbar { display: inline-block; width: 90px; height: 8px; background: #eceade; border: 1px solid var(--line); vertical-align: middle; margin-right: 8px; }
+  .xbar i { display: block; height: 100%; }
+  tr.detailrow td { background: #fbfaf5; padding: 18px 22px 22px; }
+  .detail-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px; }
+  .detail-grid h4 {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .16em;
+    color: var(--muted); font-weight: 600; margin-bottom: 10px;
+  }
+  .bandrow { display: grid; grid-template-columns: 110px 1fr 52px; gap: 8px; align-items: center; margin-bottom: 6px; }
+  .bandrow .hz { font-family: var(--mono); font-size: 11px; color: var(--muted); text-align: right; }
+  .bandrow .bar { height: 12px; position: relative; background: #f0eee6; }
+  .bandrow .bar i { position: absolute; top: 0; bottom: 0; }
+  .bandrow .zv { font-family: var(--mono); font-size: 11px; }
+  .verdict-note { margin-top: 12px; font-size: 12.5px; color: var(--muted); border-left: 2px solid var(--line-strong); padding-left: 10px; }
+  .verdict-note b { color: var(--ink); }
+
+  /* ===== 04 导出 ===== */
+  .export-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: stretch; }
+  .export-info { font-size: 13px; color: var(--muted); }
+  .export-info ul { margin: 8px 0 0 18px; }
+  .export-info li { margin-bottom: 4px; }
+  .export-info .mono { color: var(--ink); }
+  .export-actions { border-left: 1px solid var(--line); padding-left: 24px; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+  button.ghost {
+    font-size: 13.5px; padding: 9px 22px; background: #fff; border: 1px solid var(--ink);
+    color: var(--ink); cursor: pointer; font-family: var(--sans); letter-spacing: .06em;
+  }
+  button.ghost:hover { background: var(--ink); color: var(--card); }
+
+  footer {
+    margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--line);
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+    display: flex; justify-content: space-between; letter-spacing: .04em;
+  }
+  .reveal { animation: rise .5s both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="head-inner">
+    <div class="brand">
+      <div class="kicker">ACOUSTIC SEED-DATA QUALITY STATION</div>
+      <h1>声纹提纯工作站</h1>
+      <div class="sub">电机运行声音 · 种子数据质检与纯净重组</div>
+    </div>
+    <div class="head-meta">
+      引擎 v1 · 窗口 <b>210ms/100ms</b><br>
+      特征 <b>log-mel ×32 + 包络谱</b><br>
+      估计器 <b>马氏距离 + GMM</b>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="stepper">
+    <div class="step current" id="st1"><span class="no">1</span><span class="name">选择产品档案</span></div>
+    <div class="step" id="st2"><span class="no">2</span><span class="name">上传音频</span></div>
+    <div class="step" id="st3"><span class="no">3</span><span class="name">自动分析</span></div>
+    <div class="step" id="st4"><span class="no">4</span><span class="name">判定与导出</span></div>
+  </div>
+
+  <!-- 01 上传 -->
+  <section id="sec-upload">
+    <div class="sec-head">
+      <span class="idx">01</span><h2>数据接入</h2>
+      <span class="hint">窗口参数自动从构建记录读取，无需手动配置</span>
+    </div>
+    <div class="card">
+      <div class="upload-grid">
+        <div class="profile-box">
+          <label>产品档案 PRODUCT PROFILE</label>
+          <select id="profile">
+            <option>加载中…</option>
+          </select>
+          <div class="profile-note" id="baseline-status">基线：加载中…</div>
+          <button class="ghost" id="btn-baseline" style="margin-top:8px;font-size:12px">建立 / 更新基线（选 good* 样本）</button>
+        </div>
+        <div class="upload-box">
+          <label>音频数据 AUDIO DATA</label>
+          <div class="dropzone" id="dz">
+            <div class="big">将音频文件夹拖入，或点击选择</div>
+            <div class="fmt">.CSV（平台帧格式） / .WAV · 单批 ≤ 500 条</div>
+          </div>
+          <div class="filelist" id="filelist">
+            <span class="chip more">尚未选择文件</span>
+          </div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="primary" id="btn-run" disabled>开始分析</button>
+        <div class="progress-wrap" id="prog">
+          <div class="progress-bar"><i id="pbar"></i></div>
+          <div class="progress-log" id="plog"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 总览 -->
+  <section id="sec-stats" class="hidden">
+    <div class="sec-head">
+      <span class="idx">02</span><h2>判定总览</h2>
+      <span class="hint" id="stats-hint">阈值由 GOOD 留一验证自动校准</span>
+    </div>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <!-- 03 明细 -->
+  <section id="sec-table" class="hidden">
+    <div class="sec-head">
+      <span class="idx">03</span><h2>逐条明细</h2>
+      <span class="hint">点击任意行查看偏离曲线与频段画像</span>
+    </div>
+    <table id="tbl">
+      <thead><tr>
+        <th style="width:22%">文件</th><th style="width:10%">来源</th>
+        <th style="width:24%">异常倍数（相对本底）</th><th style="width:12%">判定</th>
+        <th>首要偏离频段</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div id="curves" style="margin-top:16px"></div>
+  </section>
+
+  <!-- 04 导出 -->
+  <section id="sec-export" class="hidden">
+    <div class="sec-head">
+      <span class="idx">04</span><h2>纯净重组导出</h2>
+      <span class="hint">切割对齐 100ms 窗口网格 · 接缝 20ms 交叉淡化</span>
+    </div>
+    <div class="card">
+      <div class="export-grid">
+        <div class="export-info">
+          本批重组策略（按逐窗口判定自动选择，非运转声窗口一律剔除）：
+          <ul id="export-lines"></ul>
+        </div>
+        <div class="export-actions">
+          <button class="primary" style="letter-spacing:.1em" id="btn-zip">导出纯净音频包（.zip）</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>SEED-DATA PURITY ENGINE · P1+P2</span>
+    <span>本底 2.59 · 判定线 1.0 / 1.2 × 本底 · 数据不出内网</span>
+  </footer>
+</div>
+
+<script>
+/* ===== 渲染辅助（视觉与 demo 定稿一致，数据全部来自后端） ===== */
+const badge = v => ({red:["red","不合格"],green:["green","合格"],gray:["gray","剔除"]})[v];
+function barColor(v){ return v>1.05?"var(--red)":"var(--green)"; }
+
+function curveSVG(pts, thr){
+  const W=560,H=150,P=8;
+  const tMax = Math.max(...pts.map(p=>p[0]),1), dMax = Math.max(...pts.map(p=>p[1]),thr)*1.12;
+  const X = t=>P+(t/tMax)*(W-2*P), Y = d=>H-P-(d/dMax)*(H-2*P);
+  const line = pts.map((p,i)=>(i?"L":"M")+X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)).join("");
+  let area = line + `L${X(tMax).toFixed(1)},${Y(thr)} L${X(pts[0][0]).toFixed(1)},${Y(thr)} Z`;
+  const over = pts.filter(p=>p[1]>thr);
+  let overLine = over.length>1 ? over.map((p,i)=>(i?"L":"M")+X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)).join("") : "";
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;background:#fff;border:1px solid var(--line)">
+    <path d="${area}" fill="rgba(201,42,42,.10)" stroke="none"></path>
+    <line x1="${P}" y1="${Y(thr)}" x2="${W-P}" y2="${Y(thr)}" stroke="var(--red)" stroke-dasharray="5 4" stroke-width="1"/>
+    <text x="${W-P-4}" y="${Y(thr)-5}" text-anchor="end" font-size="10" fill="var(--red)" font-family="var(--mono)">阈值 ${thr}</text>
+    ${overLine?`<path d="${overLine}" fill="none" stroke="var(--red)" stroke-width="1.6"/>`:""}
+    <path d="${line}" fill="none" stroke="#3b6ea5" stroke-width="1.4"/>
+    <text x="${P}" y="${H-1}" font-size="9" fill="var(--muted)" font-family="var(--mono)">0s</text>
+    <text x="${W-P}" y="${H-1}" text-anchor="end" font-size="9" fill="var(--muted)" font-family="var(--mono)">${tMax}s</text>
+  </svg>`;
+}
+
+function bandBars(f){
+  const rows = (f.top_bands||[]).map(b=>{
+    const w = Math.min(Math.abs(b.z)/10*100,100);
+    const pos = b.z>=0;
+    return `<div class="bandrow">
+      <span class="hz">${b.hz}</span>
+      <span class="bar"><i style="${pos?"left:50%":"right:50%"};width:${w/2}%;background:${pos?"var(--red)":"#3b6ea5"}"></i>
+      <span style="position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line-strong)"></span></span>
+      <span class="zv" style="color:${pos?"var(--red)":"#3b6ea5"}">${b.z>0?"+":""}${b.z}</span>
+    </div>`;
+  }).join("");
+  return rows || '<div style="color:var(--muted);font-size:12px">全部频段在本底范围内（≤ ±1.5）</div>';
+}
+
+function renderAll(report){
+  const files = Object.entries(report.files).map(([n,f])=>({n, ...f}));
+  const thr = (report.config && report.config.window_threshold) || 1.79;
+  // 02 判定总览
+  const g = {red:[], green:[], gray:[]};
+  files.forEach(f=>{ if(g[f.v]) g[f.v].push(f.n); });
+  const card = (cls,label,en,names,delay)=>`<div class="stat ${cls} reveal" style="animation-delay:${delay}s">
+    <div class="label">${label} <i>${en}</i></div>
+    <div class="num">${names.length}</div>
+    <div class="chips">${names.map(n=>`<span class="chip">${n}</span>`).join("")}</div></div>`;
+  document.getElementById("stats").innerHTML =
+    card("red","不合格","REJECT",g.red,0) +
+    card("green","合格","PASS",g.green,.08) +
+    card("gray","非运转声 · 已剔除","FILTERED",g.gray,.16);
+  document.getElementById("stats-hint").textContent =
+    `阈值由 GOOD 留一验证自动校准 · ${files.length} 条音频`;
+  // 03 逐条明细（非运转声参照不进明细，只在剔除卡片体现）
+  const tb = document.getElementById("tbody");
+  tb.innerHTML = "";
+  let i = 0;
+  files.forEach(f=>{
+    if (f.tag === "EMPTY") return;
+    const [cls,label] = badge(f.v);
+    const srcCls = f.tag==="NG"?"red":f.tag==="GOOD"?"green":"gray";
+    const b0 = f.top_bands && f.top_bands[0];
+    const band = b0 ? `${b0.hz} ${b0.z>0?"+":""}${b0.z}` : "—";
+    const tr = document.createElement("tr");
+    tr.className = "filerow"; tr.style.animation = `rise .4s ${i*0.04}s both`;
+    tr.innerHTML = `
+      <td class="mono">${f.n}</td>
+      <td><span class="badge ${srcCls}" style="font-size:11px">${f.tag}</span></td>
+      <td><span class="xbar"><i style="width:${Math.min(f.x/4*100,100)}%;background:${barColor(f.x)}"></i></span><span class="mono">${f.x.toFixed(2)}×</span></td>
+      <td><span class="badge ${cls}">${label}</span></td>
+      <td class="mono" style="color:var(--muted)">${band}</td>`;
+    const dr = document.createElement("tr");
+    dr.className = "detailrow"; dr.style.display = "none";
+    dr.innerHTML = `<td colspan="5"><div class="detail-grid" style="grid-template-columns:1fr">
+      <div><h4>频段画像（z 分数，右偏=增强 / 左偏=减弱）</h4>${bandBars(f)}
+        <div class="verdict-note">${f.note}</div></div>
+    </div></td>`;
+    tr.addEventListener("click",()=>{ dr.style.display = dr.style.display==="none"?"":"none"; tr.classList.toggle("expanded"); });
+    tb.appendChild(tr); tb.appendChild(dr);
+    i++;
+  });
+  // 偏离曲线平铺展示：分析完成后直接可见，无需点击展开
+  document.getElementById("curves").innerHTML = files
+    .filter(f=>f.tag!=="EMPTY")
+    .map(f=>{
+      const [cls,label] = badge(f.v);
+      return `<div style="margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <span class="mono" style="font-size:13px">${f.n}</span>
+          <span class="badge ${cls}" style="font-size:11px">${label} · ${f.tag}</span>
+        </div>
+        ${curveSVG(f.curve, thr)}
+      </div>`;
+    }).join("");
+  // 04 导出
+  document.getElementById("export-lines").innerHTML =
+    (report.export ? report.export.lines : []).map(l=>`<li>${l}</li>`).join("");
+  const bid = CURRENT.batch_id;
+  document.getElementById("btn-zip").onclick = ()=>{ location.href = `/api/batches/${bid}/export`; };
+}
+
+/* ===== 真实流程：上传 → 后台分析 → 轮询结果 ===== */
+let chosen = [], CURRENT = null;
+const dz = document.getElementById("dz"), fl = document.getElementById("filelist"), btn = document.getElementById("btn-run");
+const fi = document.createElement("input");
+fi.type = "file"; fi.multiple = true; fi.accept = ".csv,.wav";
+fi.style.display = "none"; document.body.appendChild(fi);
+
+function showChosen(){
+  const names = chosen.map(f=>f.name);
+  fl.innerHTML = names.slice(0,5).map(n=>`<span class="chip">${n}</span>`).join("")
+    + (names.length>5?`<span class="chip more">+${names.length-5} 条</span>`:"");
+  dz.querySelector(".big").textContent = `已选择 ${names.length} 条音频`;
+  btn.disabled = names.length===0;
+  if(names.length){
+    document.getElementById("st1").classList.replace("current","done");
+    document.getElementById("st2").classList.add("current");
+  }
+}
+dz.addEventListener("click",()=>fi.click());
+fi.addEventListener("change",()=>{ chosen=[...fi.files]; showChosen(); });
+dz.addEventListener("dragover",e=>{e.preventDefault();dz.classList.add("over");});
+dz.addEventListener("dragleave",()=>dz.classList.remove("over"));
+dz.addEventListener("drop",e=>{e.preventDefault();dz.classList.remove("over");chosen=[...e.dataTransfer.files];showChosen();});
+
+btn.addEventListener("click", async ()=>{
+  if(!chosen.length) return;
+  btn.disabled = true;
+  const prog = document.getElementById("prog"), bar = document.getElementById("pbar"), log = document.getElementById("plog");
+  prog.classList.add("on");
+  document.getElementById("st2").classList.replace("current","done");
+  document.getElementById("st3").classList.add("current");
+  const fd = new FormData();
+  chosen.forEach(f=>fd.append("files", f));
+  fd.append("profile", document.getElementById("profile").value);
+  try{
+    log.textContent = "上传音频…";
+    const res = await fetch("/api/batches", {method:"POST", body:fd});
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.detail || "上传失败");
+    CURRENT = data;
+    bar.style.width = "30%";
+    log.textContent = `服务器分析中（${data.count} 条）…`;
+    const timer = setInterval(async ()=>{
+      const st = await (await fetch(`/api/batches/${data.batch_id}`)).json();
+      if(st.status==="running"){
+        bar.style.width = Math.min(92, parseInt(bar.style.width||"30")+6)+"%";
+      }else if(st.status==="done"){
+        clearInterval(timer);
+        bar.style.width = "100%";
+        log.textContent = `完成：${data.count} 条 · 双估计器交叉验证`;
+        document.getElementById("st3").classList.replace("current","done");
+        document.getElementById("st4").classList.add("current");
+        renderAll(st.report);
+        ["sec-stats","sec-table","sec-export"].forEach(id=>{
+          const s = document.getElementById(id);
+          s.classList.remove("hidden"); s.classList.add("reveal");
+        });
+        document.getElementById("sec-table").scrollIntoView({behavior:"smooth"});
+      }else if(st.status==="failed"){
+        clearInterval(timer);
+        log.textContent = "分析失败：" + (st.error || "未知错误");
+        btn.disabled = false;
+      }
+    }, 700);
+  }catch(err){
+    log.textContent = "失败：" + err.message;
+    btn.disabled = false;
+  }
+});
+
+/* 产品档案列表 */
+fetch("/api/profiles").then(r=>r.json()).then(ps=>{
+  const sel = document.getElementById("profile");
+  sel.innerHTML = ps.map(p=>`<option>${p.name}</option>`).join("")
+    + `<option disabled>＋ 新建产品档案（传入 GOOD 样本自动建基线）</option>`;
+});
+</script>
+</body>
+</html>
